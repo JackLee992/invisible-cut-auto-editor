@@ -1,0 +1,67 @@
+name: Validate skill
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate skill metadata
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          text = Path("SKILL.md").read_text(encoding="utf-8")
+          match = re.match(r"^---\n(.*?)\n---", text, re.S)
+          if not match:
+              sys.exit("SKILL.md is missing YAML frontmatter")
+
+          frontmatter = match.group(1)
+          fields = {}
+          for line in frontmatter.splitlines():
+              if ":" in line:
+                  key, value = line.split(":", 1)
+                  fields[key.strip()] = value.strip()
+
+          name = fields.get("name", "")
+          description = fields.get("description", "")
+          if name != "invisible-cut-auto-editor":
+              sys.exit(f"unexpected skill name: {name!r}")
+          if not description:
+              sys.exit("missing description")
+          if "<" in description or ">" in description:
+              sys.exit("description must not contain angle brackets")
+          if len(description) > 1024:
+              sys.exit("description is too long")
+
+          required = [
+              "agents/openai.yaml",
+              "references/invisible-cut-breakdown.md",
+              "references/editing-decision-cards.md",
+              "references/splicekit-mcp-workflow.md",
+              "scripts/validate_edit_manifest.py",
+          ]
+          missing = [path for path in required if not Path(path).exists()]
+          if missing:
+              sys.exit("missing required files: " + ", ".join(missing))
+
+          print("Skill metadata OK")
+          PY
+
+      - name: Compile scripts
+        run: python -m py_compile scripts/validate_edit_manifest.py
+
+      - name: Smoke test manifest validator
+        run: |
+          python scripts/validate_edit_manifest.py --example > /tmp/invisible-cut-example.json
+          python scripts/validate_edit_manifest.py /tmp/invisible-cut-example.json
