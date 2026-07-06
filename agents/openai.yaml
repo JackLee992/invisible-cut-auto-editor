@@ -1,0 +1,9 @@
+interface:
+  display_name: "Invisible Cut Auto Editor"
+  short_description: "Book-informed FCP auto-edit workflow"
+  default_prompt: "Use $invisible-cut-auto-editor to plan and execute an invisible rough cut in Final Cut Pro."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "splicekit"
+      description: "SpliceKit MCP server for programmatic Final Cut Pro control"
